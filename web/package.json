@@ -73,6 +73,8 @@
   },
   "overrides": {
     "@hono/node-server": "2.1.6",
-    "@vitest/browser-webdriverio": "4.1.11"
+    "@vitest/browser-webdriverio": "4.1.11",
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.10"
   }
 }

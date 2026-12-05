@@ -57,6 +57,7 @@
     },
     "@vitest/browser-webdriverio": "4.1.11",
     "cross-spawn": "7.1.2",
+    "minimatch": "11.0.10",
     "tar": "8.1.2",
     "ws": "8.23.1"
   }

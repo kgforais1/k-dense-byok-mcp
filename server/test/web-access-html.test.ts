@@ -58,6 +58,10 @@ afterAll(() => {
   fs.rmSync(agentDir, { recursive: true, force: true });
 });
 
+function fixture(name: string): string {
+  return fs.readFileSync(path.join(__dirname, "fixtures", "web-access", name), "utf8");
+}
+
 /** Serve `html` for one host; any other request fails instead of going out. */
 function serve(host: string, html: string) {
   const fetchStub = vi.fn((input: string | URL | Request) => {
@@ -78,26 +82,9 @@ async function run(name: string, params: unknown): Promise<{ text: string; title
   return { text, title: result.details?.title };
 }
 
-const FILLER = "Phantom measurements were repeated on three scanners and averaged. ".repeat(6);
-
 describe("pi-web-access HTML parsing with the overridden parser packages", () => {
   it("turns an article into markdown through fetch_content", async () => {
-    const fetchStub = serve(
-      "93.184.215.14",
-      `<!doctype html><html><head><title>Dose &amp; image quality</title>
-        <script>if (a < b) { document.write("</p>script text"); }</script>
-        <style>p > a { color: red }</style></head>
-      <body><nav><ul><li><a href="/">Home</a></ul></nav>
-      <article><h1>Dose &amp; image quality</h1>
-        <p>${FILLER}See the <a href="/data?a=1&amp;b=2">raw data</a> at 5&nbsp;&mu;Gy &#128512;.</p>
-        <h2>Method</h2>
-        <ul><li>First <b>item</b><li>Second item</ul>
-        <pre><code class="language-python">if x &lt; 1:
-    y = 2</code></pre>
-        <p>${FILLER}
-        <p>${FILLER}
-      </article></body></html>`,
-    );
+    const fetchStub = serve("93.184.215.14", fixture("article.html"));
     const { text, title } = await run("fetch_content", { url: PAGE_URL });
 
     expect(fetchStub).toHaveBeenCalled();
@@ -116,14 +103,7 @@ describe("pi-web-access HTML parsing with the overridden parser packages", () =>
   it("falls back to Defuddle when Readability drops most of the page", async () => {
     // Readability strips short blocks whose class contains "share", which
     // leaves too little text here and sends the page through Defuddle.
-    const site = (i: number) =>
-      `<section class="data-share"><p>Site ${i} &amp; coil heating was recorded at every visit to the scanner.</p></section>`;
-    serve(
-      "93.184.215.14",
-      `<html><head><title>Site report</title></head><body><article><h1>Site report</h1>
-        <p>${FILLER.slice(0, 200)}</p>${Array.from({ length: 8 }, (_, i) => site(i)).join("")}
-      </article></body></html>`,
-    );
+    serve("93.184.215.14", fixture("site-report.html"));
     const { text, title } = await run("fetch_content", { url: PAGE_URL });
 
     expect(title).toBe("Site report");
@@ -133,17 +113,7 @@ describe("pi-web-access HTML parsing with the overridden parser packages", () =>
   });
 
   it("parses DuckDuckGo results, skipping ads and unwrapping redirect links", async () => {
-    const result = (cls: string, target: string, title: string, snippet: string) =>
-      `<div class="result ${cls}"><h2><a class="result__a" href="//duckduckgo.com/l/?uddg=${encodeURIComponent(target)}&amp;rut=x">${title}</a></h2>
-       <a class="result__snippet">${snippet}</a></div>`;
-    serve(
-      "html.duckduckgo.com",
-      `<html><body><div id="links">
-        ${result("result--ad", "https://ads.example/", "Sponsored", "Buy now")}
-        ${result("web-result", "https://example.org/mri?x=1&y=2", "MRI <b>safety</b> &amp; implants", "Fields &lt; 3&nbsp;T")}
-        ${result("web-result", "https://example.com/ct", "CT dose", "Second snippet")}
-      </div></body></html>`,
-    );
+    serve("html.duckduckgo.com", fixture("duckduckgo.html"));
     const { text } = await run("web_search", { query: "mri safety", provider: "duckduckgo", workflow: "none" });
 
     expect(text).toContain("MRI safety & implants");

@@ -40,7 +40,12 @@ beforeAll(async () => {
   // The extension registers handlers, commands and shortcuts too; only its
   // tools matter here.
   const pi = new Proxy(
-    { registerTool: (tool: Tool) => void tools.set(tool.name, tool), events: { on: () => () => {}, emit: () => {} } },
+    {
+      registerTool: (tool: Tool) => {
+        tools.set(tool.name, tool);
+      },
+      events: { on: () => vi.fn(), emit: vi.fn() },
+    },
     { get: (target, key) => Reflect.get(target, key) ?? (() => undefined) },
   );
   await register(pi);
@@ -55,10 +60,10 @@ afterAll(() => {
 
 /** Serve `html` for one host; any other request fails instead of going out. */
 function serve(host: string, html: string) {
-  const fetchStub = vi.fn(async (input: string | URL | Request) => {
+  const fetchStub = vi.fn((input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.hostname !== host) throw new Error(`unexpected request to ${url.href}`);
-    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (url.hostname !== host) return Promise.reject(new Error(`unexpected request to ${url.href}`));
+    return Promise.resolve(new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }));
   });
   vi.stubGlobal("fetch", fetchStub);
   return fetchStub;

@@ -1,5 +1,14 @@
 # Maintenance Log
 
+### 2026-12-30 — Raise the tar and minimatch overrides
+
+- **Trigger:** Dependabot alerts #354–#358 on `tar` 8.1.2 (server) and `minimatch` 11.0.10 (both workspaces), followed the same day by lower-severity alerts on the same versions (#360–#363, #365, #366, #370, #371). The two high `tar` advisories fail the weekly `npm audit --omit=dev --audit-level=high` step.
+- **Fix:** `server/package.json` override `tar` 8.1.2 → 8.2.3; `minimatch` override 11.0.10 → 11.0.31 in both `package.json` files. The lockfiles also move `@isaacs/nonrecursive-glob-match` 1.1.0 → 1.1.14 and take `brace-expansion` 5.1.6, both required by the new `minimatch`. `tar` 8.1.9 would clear only the high and moderate advisories; 8.2.1 is the first release past GHSA-q375-c72j-q2hj, and 8.2.2 the first past GHSA-h4px-73qx-fmc4.
+- **Reach:** `tar` is used only by the `skills` CLI, which calls `tar.x` on a downloaded file with a filter that admits only files and directories. It does not call `arrayBuffer()`/`bytes()` (GHSA-q6pp) or stream network input into `extract()` (GHSA-qxp6), and the filter rejects symlinks (GHSA-4fq2). `minimatch` patterns come from the local user's agent, internal walks and dev tooling.
+- **Left open:** #359 `pyarrow` (critical, [GHSA-9v8h-qqgm-4m35](https://github.com/advisories/GHSA-9v8h-qqgm-4m35)) is fixed by Dependabot's #82. #364/#369 `js-yaml` (dev only) by #83. #367/#368 `ws` 8.23.1 (high, fixed in 8.23.2, `ws` override) were raised after this change was scoped. #343 `pillow` still has no fixed release, so the pip-audit step stays red.
+- **Verification:** `npm ci` in both packages; server typecheck and lint clean, `test:coverage` 159 files / 1989 passed (8 skipped); web typecheck clean, lint 0 errors, `next build` clean, vitest 136 files / 943 passed. The installed `skills` CLI unpacked the `anthropics/skills` codeload archive (20 skills found) through `tar` 8.2.3. With the same `tar.x` options, a synthetic archive holding escaping symlinks extracted only its regular files, and a truncated gzip was rejected with a catchable error.
+- **Semver:** no `server/package.json` version bump. Shipping this in a release is a patch.
+
 ### 2026-12-24 — Vite, parse5, es-toolkit, domutils, css-what, semver, hono and numcodecs advisories
 
 - **Trigger:** open Dependabot alerts #333–#339, #341 and #344–#353, and a red weekly `dependency-audit` run on `main` (2026-12-21, 53ef5e5). That run failed on one step, the web production audit, because of the `parse5` advisory; the server and pip-audit steps passed. Advisories added since then make all three steps fail on `main` today (`domutils`; `parse5` and `es-toolkit`; `numcodecs` and `pillow`).
